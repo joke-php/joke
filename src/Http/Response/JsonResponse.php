@@ -26,7 +26,7 @@ class JsonResponse extends Response
      * Ожидается массив или объект, который может быть сериализован в JSON.
      * Несовместимые типы (например, ресурсы) вызовут JsonException при отправке.
      *
-     * @param array<string,mixed>|list<mixed> $body Данные для сериализации в JSON
+     * @param array<string,mixed>|list<mixed>|mixed $body Данные для сериализации в JSON
      */
     public function setBody($body): static
     {

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Vasoft\Joke\Container;
 
+use Vasoft\Joke\Container\Exceptions\AutowiredException;
 use Vasoft\Joke\Container\Exceptions\ContainerException;
+use Vasoft\Joke\Container\Exceptions\ParameterResolveException;
 use Vasoft\Joke\Container\Exceptions\ServiceNotFoundException;
 use Vasoft\Joke\Contract\Container\DiContainerInterface;
 use Vasoft\Joke\Contract\Container\ResolverInterface;
-use Vasoft\Joke\Container\Exceptions\ParameterResolveException;
-use Vasoft\Joke\Container\Exceptions\AutowiredException;
 
 /**
  * Реализация резолвера параметров для автоматического связывания зависимостей.
@@ -138,31 +138,36 @@ class ParameterResolver implements ResolverInterface
     private function getTypeName(
         ?\ReflectionType $type,
     ): ?string {
-        $typeName = null;
-        if (null !== $type) {
-            if ($type instanceof \ReflectionNamedType) {
-                $typeName = $type->getName();
-            } elseif ($type instanceof \ReflectionUnionType) {
-                $types = [];
-                foreach ($type->getTypes() as $unionType) {
-                    if ($unionType instanceof \ReflectionNamedType) {
-                        $types[] = $unionType->getName();
-                    }
-                }
-                $typeName = implode('|', $types);
-            } elseif ($type instanceof \ReflectionIntersectionType) {
-                // Для пересечений типов
-                $types = [];
-                foreach ($type->getTypes() as $intersectionType) {
-                    if ($intersectionType instanceof \ReflectionNamedType) {
-                        $types[] = $intersectionType->getName();
-                    }
-                }
-                $typeName = implode('&', $types);
-            }
+        if (null === $type) {
+            return null;
         }
 
-        return $typeName;
+        if ($type instanceof \ReflectionNamedType) {
+            return $type->getName();
+        }
+
+        if ($type instanceof \ReflectionUnionType) {
+            $types = [];
+            foreach ($type->getTypes() as $unionType) {
+                $types[] = $unionType->getName();
+            }
+
+            return $types ? implode('|', $types) : null;
+        }
+
+        if ($type instanceof \ReflectionIntersectionType) {
+            $types = [];
+            foreach ($type->getTypes() as $intersectionType) {
+                // @phpstan-ignore instanceof.alwaysTrue
+                if ($intersectionType instanceof \ReflectionNamedType) {
+                    $types[] = $intersectionType->getName();
+                }
+            }
+
+            return $types ? implode('&', $types) : null;
+        }
+
+        return null;
     }
 
     public function resolveForCallable(array|object|string $callable, array $context = []): array

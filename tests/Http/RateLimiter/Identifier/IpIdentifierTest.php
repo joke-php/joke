@@ -6,9 +6,9 @@ namespace Vasoft\Joke\Tests\Http\RateLimiter\Identifier;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\TestCase;
 use Vasoft\Joke\Http\HttpRequest;
 use Vasoft\Joke\Http\RateLimiter\Identifier\IpIdentifier;
-use PHPUnit\Framework\TestCase;
 
 /**
  * @internal
@@ -47,6 +47,7 @@ final class IpIdentifierTest extends TestCase
 
         self::assertSame('ip:203.0.113.42', $id);
     }
+
     #[TestDox('Получает IP из X-Forwarded-For при не довернном')]
     public function testIpFromForwardedNotTrusted(): void
     {
@@ -81,6 +82,7 @@ final class IpIdentifierTest extends TestCase
 
         self::assertSame('ip:192.168.1.1', $id);
     }
+
     #[TestDox('Не берет IP из X-Real-IP при не доверенном')]
     public function testIpFromRealIpNotTrusted(): void
     {

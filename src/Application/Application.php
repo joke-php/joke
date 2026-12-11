@@ -254,15 +254,16 @@ class Application
 
     /**
      * Создает объект запроса из глобальных констант
-     * Метод передаёт список IP доверенных прокси
-     * @return HttpRequest
+     * Метод передаёт список IP доверенных прокси.
      */
     public function createRequestFromGlobals(): HttpRequest
     {
-        $trustedProxiesValue = $this->environment->get('TRUSTED_PROXIES','');
+        $trustedProxiesValue = $this->environment->get('TRUSTED_PROXIES', '');
         $trustedProxies = array_filter(array_map('trim', explode(',', $trustedProxiesValue)));
+
         return HttpRequest::fromGlobals($trustedProxies);
     }
+
     /**
      * Обрабатывает запрос после определения маршрута.
      *

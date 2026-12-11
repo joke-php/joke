@@ -235,6 +235,8 @@ class HttpRequest extends Request
      *
      * Используется в точке входа (public/index.php) для создания запроса
      * на основе реальных данных текущего HTTP-запроса.
+     *
+     * @param list<string> $trustedProxies Список IP доверенных прокси
      */
     public static function fromGlobals(array $trustedProxies = []): self
     {

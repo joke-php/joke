@@ -89,6 +89,7 @@ final class ServerCollectionTest extends TestCase
         ], ['192.168.1.1']);
         self::assertSame(4001, $serverCollection->getPort());
     }
+
     public function testGetPortForwardedInvalidWithoutTrusted(): void
     {
         $serverCollection = new ServerCollection([
