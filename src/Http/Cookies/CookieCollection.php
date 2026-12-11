@@ -113,7 +113,7 @@ class CookieCollection implements \IteratorAggregate
         $finalDomain = $domain ?? $this->config->domain;
         $finalPath = $path ?? $this->config->path;
         $index = $this->getIndex($name, $finalDomain, $finalPath);
-        $this->cookies[$index] = new Cookie($name, '', 0, $finalDomain, $finalPath);
+        $this->cookies[$index] = new Cookie($name, '', 0, $finalPath, $finalDomain);
     }
 
     /**
