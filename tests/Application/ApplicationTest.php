@@ -5,28 +5,28 @@ declare(strict_types=1);
 namespace Vasoft\Joke\Tests\Application;
 
 use phpmock\phpunit\PHPMock;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\TestCase;
+use Vasoft\Joke\Application\Application;
 use Vasoft\Joke\Application\ApplicationConfig;
-use Vasoft\Joke\Http\Response\HtmlResponse;
-use Vasoft\Joke\Middleware\StdMiddleware;
-use Vasoft\Joke\Support\FileSystem;
+use Vasoft\Joke\Application\KernelConfig;
+use Vasoft\Joke\Config\Environment;
 use Vasoft\Joke\Config\EnvironmentLoader;
+use Vasoft\Joke\Config\Exceptions\ConfigException;
 use Vasoft\Joke\Container\ParameterResolver;
+use Vasoft\Joke\Container\ServiceContainer;
 use Vasoft\Joke\Contract\Logging\LoggerInterface;
+use Vasoft\Joke\Contract\Routing\RouterInterface;
+use Vasoft\Joke\Http\Csrf\CsrfConfig;
+use Vasoft\Joke\Http\HttpRequest;
+use Vasoft\Joke\Http\Response\HtmlResponse;
 use Vasoft\Joke\Logging\Logger;
 use Vasoft\Joke\Logging\LogLevel;
-use Vasoft\Joke\Http\Csrf\CsrfConfig;
 use Vasoft\Joke\Middleware\Exceptions\MiddlewareException;
-use Vasoft\Joke\Tests\Fixtures\Logger\FakeLogger;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
-use Vasoft\Joke\Application\KernelConfig;
-use Vasoft\Joke\Config\Exceptions\ConfigException;
-use Vasoft\Joke\Contract\Routing\RouterInterface;
-use Vasoft\Joke\Application\Application;
-use PHPUnit\Framework\TestCase;
-use Vasoft\Joke\Http\HttpRequest;
+use Vasoft\Joke\Middleware\StdMiddleware;
 use Vasoft\Joke\Routing\Router;
-use Vasoft\Joke\Container\ServiceContainer;
-use Vasoft\Joke\Config\Environment;
+use Vasoft\Joke\Support\FileSystem;
+use Vasoft\Joke\Tests\Fixtures\Logger\FakeLogger;
 use Vasoft\Joke\Tests\Fixtures\Middlewares\NopMiddleware;
 use Vasoft\Joke\Tests\Fixtures\Middlewares\SingleMiddleware;
 
@@ -560,5 +560,30 @@ final class ApplicationTest extends TestCase
         $app->handle($request);
         $output = ob_get_clean();
         self::assertSame('{"Ok":"a"}', $output);
+    }
+
+    #[RunInSeparateProcess]
+    public function testCreateRequestFromGlobalsWithProxies(): void
+    {
+        $envFilePath = self::$basePath . '.env';
+        file_put_contents($envFilePath, "TRUSTED_PROXIES=192.168.1.1, 10.0.0.5\n");
+
+        $_SERVER['REMOTE_ADDR'] = '192.168.1.1'; // Доверенный прокси
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_SERVER['HTTP_X_REAL_IP'] = '192.168.1.100'; // Реальный IP клиента
+        $_SERVER['REQUEST_URI'] = '/test';
+
+        $di = new ServiceContainer();
+        $app = new Application(self::$basePath, $di);
+
+        $request = $app->createRequestFromGlobals();
+
+        self::assertInstanceOf(HttpRequest::class, $request);
+
+        self::assertSame('192.168.1.100', $request->server->getClientIp());
+
+        if (file_exists($envFilePath)) {
+            unlink($envFilePath);
+        }
     }
 }

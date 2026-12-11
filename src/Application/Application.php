@@ -5,27 +5,27 @@ declare(strict_types=1);
 namespace Vasoft\Joke\Application;
 
 use Vasoft\Joke\Config\ConfigManager;
+use Vasoft\Joke\Config\Environment;
+use Vasoft\Joke\Config\EnvironmentLoader;
 use Vasoft\Joke\Config\Exceptions\ConfigException;
 use Vasoft\Joke\Container\Exceptions\ContainerException;
+use Vasoft\Joke\Container\Exceptions\ParameterResolveException;
+use Vasoft\Joke\Container\ServiceContainer;
 use Vasoft\Joke\Contract\Logging\LoggerInterface;
 use Vasoft\Joke\Contract\Middleware\MiddlewareInterface;
-use Vasoft\Joke\Container\Exceptions\ParameterResolveException;
 use Vasoft\Joke\Exceptions\FileSystemException;
 use Vasoft\Joke\Exceptions\JokeException;
 use Vasoft\Joke\Foundation\Request;
+use Vasoft\Joke\Http\HttpRequest;
 use Vasoft\Joke\Http\Response\ResponseBuilder;
 use Vasoft\Joke\Middleware\Exceptions\MiddlewareException;
 use Vasoft\Joke\Middleware\Exceptions\WrongMiddlewareException;
 use Vasoft\Joke\Middleware\MiddlewareCollection;
-use Vasoft\Joke\Http\HttpRequest;
 use Vasoft\Joke\Provider\Exceptions\MultipleProvideException;
 use Vasoft\Joke\Provider\Exceptions\ProviderException;
 use Vasoft\Joke\Provider\Exceptions\ServiceNotFoundException;
 use Vasoft\Joke\Provider\ProviderManagerBuilder;
 use Vasoft\Joke\Routing\Exceptions\NotFoundException;
-use Vasoft\Joke\Config\Environment;
-use Vasoft\Joke\Config\EnvironmentLoader;
-use Vasoft\Joke\Container\ServiceContainer;
 use Vasoft\Joke\Support\FileSystem;
 
 /**
@@ -56,6 +56,7 @@ class Application
         get => $this->routeMiddlewares;
     }
     private readonly FileSystem $paths;
+    private Environment $environment;
 
     /**
      * Конструктор приложения.
@@ -85,11 +86,11 @@ class Application
         $serviceContainer->registerAlias('normalizer.path', FileSystem::class);
         $serviceContainer->registerAlias('paths', FileSystem::class);
 
-        $environment = new Environment(new EnvironmentLoader($this->paths->basePath));
-        $serviceContainer->registerSingleton(Environment::class, $environment);
+        $this->environment = new Environment(new EnvironmentLoader($this->paths->basePath));
+        $serviceContainer->registerSingleton(Environment::class, $this->environment);
         $serviceContainer->registerAlias('env', Environment::class);
 
-        $kernelConfig = $this->initKernelConfig($environment, $this->paths);
+        $kernelConfig = $this->initKernelConfig($this->environment, $this->paths);
         $kernelConfig->registerLogger($this->serviceContainer);
 
         try {
@@ -251,6 +252,17 @@ class Application
         $responseBuilder->make($response)->send();
     }
 
+    /**
+     * Создает объект запроса из глобальных констант
+     * Метод передаёт список IP доверенных прокси
+     * @return HttpRequest
+     */
+    public function createRequestFromGlobals(): HttpRequest
+    {
+        $trustedProxiesValue = $this->environment->get('TRUSTED_PROXIES','');
+        $trustedProxies = array_filter(array_map('trim', explode(',', $trustedProxiesValue)));
+        return HttpRequest::fromGlobals($trustedProxies);
+    }
     /**
      * Обрабатывает запрос после определения маршрута.
      *

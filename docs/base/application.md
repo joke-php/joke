@@ -20,7 +20,7 @@
 
    ```php
    $app = require_once __DIR__ . '/../bootstrap/app.php';
-   $app->handle(HttpRequest::fromGlobals());
+   $app->handle($app->createRequestFromGlobals());
    ```
 
 3. **Обработка запроса**  

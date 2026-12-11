@@ -8,8 +8,8 @@ use phpmock\phpunit\PHPMock;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestDox;
-use Vasoft\Joke\Http\ServerCollection;
 use PHPUnit\Framework\TestCase;
+use Vasoft\Joke\Http\ServerCollection;
 
 /**
  * @internal
@@ -82,31 +82,55 @@ final class ServerCollectionTest extends TestCase
     public function testGetPortForwardedInvalid(): void
     {
         $serverCollection = new ServerCollection([
+            'REMOTE_ADDR' => '192.168.1.1',
             'HTTP_X_FORWARDED_PORT' => 'InvalidValue',
             'HTTP_HOST' => 'te.com:4001',
             'SERVER_PORT' => '4002',
-        ]);
+        ], ['192.168.1.1']);
+        self::assertSame(4001, $serverCollection->getPort());
+    }
+    public function testGetPortForwardedInvalidWithoutTrusted(): void
+    {
+        $serverCollection = new ServerCollection([
+            'REMOTE_ADDR' => '192.168.1.1',
+            'HTTP_X_FORWARDED_PORT' => 'InvalidValue',
+            'HTTP_HOST' => 'te.com:4001',
+            'SERVER_PORT' => '4002',
+        ], ['192.168.1.2']);
         self::assertSame(4001, $serverCollection->getPort());
     }
 
     #[DataProvider('provideGetPortCases')]
-    public function testGetPort(array $serverArray, int $host): void
+    public function testGetPort(array $serverArray, int $host, array $trusted = []): void
     {
-        $serverCollection = new ServerCollection($serverArray);
+        $serverCollection = new ServerCollection($serverArray, $trusted);
         self::assertSame($host, $serverCollection->getPort());
     }
 
     public static function provideGetPortCases(): iterable
     {
         yield 'empty data' => [[], 80];
-        yield 'Priority forward' => [
+        yield 'Priority forward with Not Trusted' => [
             [
+                'REMOTE_ADDR' => '192.168.1.1',
+                'HTTP_X_FORWARDED_PORT' => '4000',
+                'HTTP_HOST' => 'te.com:4001',
+                'SERVER_PORT' => '4002',
+                'HTTPS' => '1',
+            ],
+            4001,
+            [],
+        ];
+        yield 'Priority forward with Trusted' => [
+            [
+                'REMOTE_ADDR' => '192.168.1.1',
                 'HTTP_X_FORWARDED_PORT' => '4000',
                 'HTTP_HOST' => 'te.com:4001',
                 'SERVER_PORT' => '4002',
                 'HTTPS' => '1',
             ],
             4000,
+            ['192.168.1.1'],
         ];
         yield 'Priority forward less' => [
             [
@@ -161,22 +185,44 @@ final class ServerCollectionTest extends TestCase
     }
 
     #[DataProvider('provideGetSchemeCases')]
-    public function testGetScheme(array $serverArray, string $host): void
+    public function testGetScheme(array $serverArray, string $host, array $trusted = []): void
     {
-        $serverCollection = new ServerCollection($serverArray);
+        $serverCollection = new ServerCollection($serverArray, $trusted);
         self::assertSame($host, $serverCollection->getScheme());
     }
 
     public static function provideGetSchemeCases(): iterable
     {
         yield 'empty data' => [[], 'http'];
-        yield 'Priority Forwarded https' => [
+        yield 'Priority Forwarded https with Not Trusted' => [
             [
+                'REMOTE_ADDR' => '192.168.1.1',
+                'HTTP_X_FORWARDED_PROTO' => 'https',
+                'HTTPS' => 'Off',
+                'HTTP_X_FORWARDED_PORT' => 80,
+            ],
+            'http',
+            ['192.168.1.2'],
+        ];
+        yield 'Priority Forwarded https with Trusted' => [
+            [
+                'REMOTE_ADDR' => '192.168.1.1',
                 'HTTP_X_FORWARDED_PROTO' => 'https',
                 'HTTPS' => 'Off',
                 'HTTP_X_FORWARDED_PORT' => 80,
             ],
             'https',
+            ['192.168.1.1'],
+        ];
+        yield 'Priority Forwarded https with Trusted and multiple value' => [
+            [
+                'REMOTE_ADDR' => '192.168.1.1',
+                'HTTP_X_FORWARDED_PROTO' => 'https,http',
+                'HTTPS' => 'Off',
+                'HTTP_X_FORWARDED_PORT' => 80,
+            ],
+            'https',
+            ['192.168.1.1'],
         ];
         yield 'Priority Forwarded http' => [
             [
@@ -186,9 +232,9 @@ final class ServerCollectionTest extends TestCase
             ],
             'https',
         ];
-        yield 'Secured by header' => [['HTTPS' => '1', 'HTTP_X_FORWARDED_PORT' => 80], 'https'];
-        yield 'Secured by port' => [['HTTPS' => 'Off', 'HTTP_X_FORWARDED_PORT' => 443], 'https'];
-        yield 'Not Secured by port' => [['HTTP_X_FORWARDED_PORT' => 441], 'http'];
+        yield 'Secured by header' => [['REMOTE_ADDR' => '192.168.1.1', 'HTTPS' => '1', 'HTTP_X_FORWARDED_PORT' => 80], 'https', ['192.168.1.1']];
+        yield 'Secured by port' => [['REMOTE_ADDR' => '192.168.1.1', 'HTTPS' => 'Off', 'HTTP_X_FORWARDED_PORT' => 443], 'https', ['192.168.1.1']];
+        yield 'Not Secured by port' => [['REMOTE_ADDR' => '192.168.1.1', 'HTTP_X_FORWARDED_PORT' => 441], 'http', ['192.168.1.1']];
     }
 
     #[DataProvider('provideGetBaseUrlCases')]
@@ -218,15 +264,36 @@ final class ServerCollectionTest extends TestCase
         self::assertSame('192.168.1.1', $collection->getClientIp());
     }
 
-    #[TestDox('Получает IP из X-Forwarded-For')]
+    #[TestDox('Получает IP из X-Forwarded-For с доверенным прокси')]
     public function testGetIpForwarded(): void
     {
         $collection = new ServerCollection([
             'REMOTE_ADDR' => '192.168.1.1',
             'HTTP_X_REAL_IP' => '192.168.1.2',
             'HTTP_X_FORWARDED_FOR' => '192.168.1.3, 192.168.1.4',
-        ]);
+        ], ['192.168.1.1']);
         self::assertSame('192.168.1.3', $collection->getClientIp());
+    }
+
+    #[TestDox('Получает IP при доверенном но некорректное значение X-Real-Ip')]
+    public function testGetIpForwardedTrustedWrongReal(): void
+    {
+        $collection = new ServerCollection([
+            'REMOTE_ADDR' => '192.168.1.1',
+            'HTTP_X_REAL_IP' => 'wrong',
+        ], ['192.168.1.1']);
+        self::assertSame('192.168.1.1', $collection->getClientIp());
+    }
+
+    #[TestDox('Не получает IP из X-Forwarded-For без доверенного прокси')]
+    public function testGetIpForwardedNotTrusted(): void
+    {
+        $collection = new ServerCollection([
+            'REMOTE_ADDR' => '192.168.1.2',
+            'HTTP_X_REAL_IP' => '192.168.1.2',
+            'HTTP_X_FORWARDED_FOR' => '192.168.1.3, 192.168.1.4',
+        ], ['192.168.1.1']);
+        self::assertSame('192.168.1.2', $collection->getClientIp());
     }
 
     #[TestDox('Кеширует полученный IP')]
@@ -235,20 +302,30 @@ final class ServerCollectionTest extends TestCase
     {
         $foo = self::getFunctionMock('Vasoft\Joke\Http', 'array_map');
         $foo->expects(self::once())->willReturn(['192.168.1.3']);
-        $collection = new ServerCollection(['HTTP_X_FORWARDED_FOR' => '192.168.1.3']);
+        $collection = new ServerCollection(['REMOTE_ADDR' => '192.168.1.1', 'HTTP_X_FORWARDED_FOR' => '192.168.1.3'], ['192.168.1.1']);
         $collection->getClientIp();
 
         self::assertSame('192.168.1.3', $collection->getClientIp());
     }
 
-    #[TestDox('Получает IP из X-Real-IP')]
-    public function testGetIpReal(): void
+    #[TestDox('Получает IP из X-Real-IP если передан доверенный прокси')]
+    public function testGetIpRealTrusted(): void
     {
         $collection = new ServerCollection([
             'REMOTE_ADDR' => '192.168.1.1',
             'HTTP_X_REAL_IP' => '192.168.1.2',
-        ]);
+        ], ['192.168.1.1', '192.168.1.100']);
         self::assertSame('192.168.1.2', $collection->getClientIp());
+    }
+
+    #[TestDox('Не берет IP из X-Real-IP если IP не входит в список доверенных прокси ми врзвращает IP соединителя')]
+    public function testGetIpRealNotTrusted(): void
+    {
+        $collection = new ServerCollection([
+            'REMOTE_ADDR' => '192.168.1.1',
+            'HTTP_X_REAL_IP' => '192.168.1.2',
+        ], ['192.168.1.100']);
+        self::assertSame('192.168.1.1', $collection->getClientIp());
     }
 
     #[TestDox('Не использует невалидные IP')]

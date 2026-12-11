@@ -22,6 +22,32 @@ class ServerCollection extends ReadonlyPropsCollection
      * @var null|string IP клиента
      */
     private ?string $clientIp = null;
+    /**
+     * @var list<string> Список IP доверенных прокси
+     */
+    protected readonly array $trustedProxies;
+
+    /**
+     * @param array<int|string,mixed> $props          Начальный набор свойств
+     * @param list<string>            $trustedProxies Список IP доверенных прокси
+     */
+    public function __construct(array $props, array $trustedProxies = [])
+    {
+        parent::__construct($props);
+        $this->trustedProxies = $this->filterValidIps($trustedProxies);
+    }
+
+    /**
+     * Фильтрует массив IP-адресов, оставляя только валидные.
+     *
+     * @param array<string> $ips Массив IP-адресов
+     *
+     * @return array<string> Валидные IP-адреса
+     */
+    private function filterValidIps(array $ips): array
+    {
+        return array_filter($ips, fn(string $ip): bool => $this->isValidIp($ip));
+    }
 
     /**
      * Извлекает и нормализует HTTP-заголовки из серверных переменных.
@@ -181,12 +207,18 @@ class ServerCollection extends ReadonlyPropsCollection
 
     /**
      * Извлекает порт из заголовка X-Forwarded-Port.
+     * (только от доверенных прокси).
      *
      * @return int порт из заголовка или 0, если заголовок отсутствует/невалиден
      */
     private function portFromForwarded(): int
     {
+
         try {
+            $directIp = $this->getDirectConnectionIp();
+            if (!$this->isTrustedProxy($directIp)) {
+                return 0;
+            }
             $port = $this->getInt('HTTP_X_FORWARDED_PORT', 0);
 
             return $this->filterPort($port);
@@ -218,14 +250,23 @@ class ServerCollection extends ReadonlyPropsCollection
      * @return string 'http' или 'https'
      *
      * @throws ConversionException При невозможности преобразовать параметр к строке
-     *
-     * @todo Реализовать список доверенных прокси и доверять ему, то верить полностью заголовку форварда
      */
     public function getScheme(): string
     {
-        $proto = $this->getString('HTTP_X_FORWARDED_PROTO', '');
-        if ('https' === strtolower($proto)) {
-            return 'https';
+        $directIp = $this->getDirectConnectionIp();
+
+        if ($this->isTrustedProxy($directIp)) {
+            $proto = $this->getString('HTTP_X_FORWARDED_PROTO', '');
+
+            $proto = strtolower(trim($proto));
+
+            if (str_contains($proto, ',')) {
+                $proto = trim(explode(',', $proto)[0]);
+            }
+
+            if ('https' === $proto) {
+                return 'https';
+            }
         }
 
         if ($this->isSecureByHeader()) {
@@ -273,6 +314,12 @@ class ServerCollection extends ReadonlyPropsCollection
     /**
      * Возвращает IP-адрес клиента.
      *
+     *  Алгоритм:
+     *  1. Получаем IP непосредственного соединителя (REMOTE_ADDR)
+     *  2. Если он НЕ в списке доверенных прокси — возвращаем его как клиентский IP
+     *     (заголовки X-Forwarded-* игнорируются, т.к. могут быть подделаны)
+     *  3. Если он в списке доверенных — анализируем X-Forwarded-For/X-Real-IP
+     *
      * Источники данных (по приоритету):
      * 1. Заголовок X-Forwarded-For (первый IP из списка)
      * 2. Заголовок X-Real-IP
@@ -281,9 +328,6 @@ class ServerCollection extends ReadonlyPropsCollection
      * @return string IP-адрес или пустая строка, если определить невозможно
      *
      * @throws ConversionException При невозможности преобразовать параметр к строке
-     *
-     * @todo Реализовать список доверенных прокси и использовать его для фильтрации
-     *       заголовков X-Forwarded-For/X-Real-IP
      */
     public function getClientIp(): string
     {
@@ -291,8 +335,18 @@ class ServerCollection extends ReadonlyPropsCollection
             return $this->clientIp;
         }
 
+        $directIp = $this->getDirectConnectionIp();
+        // Если полученный из основной константы IP не входит в список доверенных прокси,
+        // используем только его
+        if (!$this->isTrustedProxy($directIp)) {
+            $this->clientIp = $directIp;
+
+            return $this->clientIp;
+        }
+
         $forwarded = $this->getString('HTTP_X_FORWARDED_FOR', '');
         if ('' !== $forwarded) {
+            // X-Forwarded-For может содержать цепочку: client, proxy1, proxy2
             $ips = array_map('trim', explode(',', $forwarded));
             if ($this->isValidIp($ips[0])) {
                 $this->clientIp = $ips[0];
@@ -308,11 +362,36 @@ class ServerCollection extends ReadonlyPropsCollection
             return $this->clientIp;
         }
 
-        $remoteAddr = $this->getString('REMOTE_ADDR', '');
-        $this->clientIp = $this->isValidIp($remoteAddr) ? $remoteAddr : '';
-
+        $this->clientIp = $directIp;
 
         return $this->clientIp;
+    }
+
+    /**
+     * Проверяет, является ли указанный IP доверенным прокси.
+     *
+     * @param string $ip IP-адрес для проверки
+     *
+     * @return bool true, если IP находится в списке доверенных прокси
+     */
+    private function isTrustedProxy(string $ip): bool
+    {
+
+        return in_array($ip, $this->trustedProxies, true);
+    }
+
+    /**
+     * Возвращает IP из основной константы (REMOTE_ADDR).
+     *
+     * @return string IP-адрес или пустая строка
+     *
+     * @throws ConversionException При невозможности преобразовать параметр к строке
+     */
+    private function getDirectConnectionIp(): string
+    {
+        $remoteAddr = $this->getString('REMOTE_ADDR', '');
+
+        return $this->isValidIp($remoteAddr) ? $remoteAddr : '';
     }
 
     /**

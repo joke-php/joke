@@ -7,10 +7,10 @@ namespace Vasoft\Joke\Http;
 use Vasoft\Joke\Collections\PropsCollection;
 use Vasoft\Joke\Exceptions\ConversionException;
 use Vasoft\Joke\Exceptions\JokeException;
-use Vasoft\Joke\Http\Cookies\InputCookieCollection;
-use Vasoft\Joke\Session\SessionCollection;
-use Vasoft\Joke\Http\Exceptions\WrongRequestMethodException;
 use Vasoft\Joke\Foundation\Request;
+use Vasoft\Joke\Http\Cookies\InputCookieCollection;
+use Vasoft\Joke\Http\Exceptions\WrongRequestMethodException;
+use Vasoft\Joke\Session\SessionCollection;
 
 /**
  * HTTP-запрос, инкапсулирующий данные входящего запроса.
@@ -128,12 +128,13 @@ class HttpRequest extends Request
      * - application/json → массив в свойство $json
      * - application/x-www-form-urlencoded → параметры в $post
      *
-     * @param array<string, mixed>  $get     GET-параметры
-     * @param array<string, mixed>  $post    POST-параметры
-     * @param array<string, mixed>  $cookies Cookie
-     * @param array<string, mixed>  $files   Информация о загруженных файлах
-     * @param array<string, string> $server  Серверные переменные
-     * @param string                $rawBody Сырое тело запроса (например, из php://input)
+     * @param array<string, mixed>  $get            GET-параметры
+     * @param array<string, mixed>  $post           POST-параметры
+     * @param array<string, mixed>  $cookies        Cookie
+     * @param array<string, mixed>  $files          Информация о загруженных файлах
+     * @param array<string, string> $server         Серверные переменные
+     * @param string                $rawBody        Сырое тело запроса (например, из php://input)
+     * @param list<string>          $trustedProxies Список IP доверенных прокси
      */
     public function __construct(
         array $get = [],
@@ -142,12 +143,13 @@ class HttpRequest extends Request
         array $files = [],
         array $server = [],
         protected string $rawBody = '',
+        array $trustedProxies = [],
     ) {
         $this->get = new PropsCollection($get);
         $this->post = new PropsCollection($post);
         $this->cookies = new InputCookieCollection($cookies);
         $this->files = new PropsCollection($files);
-        $this->server = new ServerCollection($server);
+        $this->server = new ServerCollection($server, $trustedProxies);
         $this->props = new PropsCollection([]);
         $this->session = new SessionCollection([]);
         if ($this->isUrlEncoded()) {
@@ -234,37 +236,21 @@ class HttpRequest extends Request
      * Используется в точке входа (public/index.php) для создания запроса
      * на основе реальных данных текущего HTTP-запроса.
      */
-    public static function fromGlobals(): self
+    public static function fromGlobals(array $trustedProxies = []): self
     {
-        return new self($_GET, $_POST, $_COOKIE, $_FILES, $_SERVER, file_get_contents('php://input') ?: '');
+        return new self($_GET, $_POST, $_COOKIE, $_FILES, $_SERVER, file_get_contents('php://input') ?: '', $trustedProxies);
     }
 
     /**
      * Определяет, было ли соединение установлено через HTTPS.
      *
-     * Проверяет серверную переменную {@see $_SERVER['HTTPS']} (значения '1' или 'on')
-     * и номер порта {@see $_SERVER['SERVER_PORT']} (значение 443).
-     *
-     * Заголовки прокси (например, X-Forwarded-Proto) намеренно игнорируются,
-     * пока не будет реализован механизм доверенных прокси (Trusted Proxies).
-     *
      * @return bool true, если соединение защищено TLS/SSL, иначе False
      *
      * @throws ConversionException При невозможности преобразовать параметр к строке
-     *
-     * @todo После реализации определять на основе $this->server->getSchema
-     * @todo Реализовать поддержку доверенных прокси для корректной работы за балансировщиками.
      */
     public function isSecure(): bool
     {
-        $https = $this->server->getString('HTTPS', '');
-        $value = strtolower($https);
-
-        if ('on' === $value || '1' === $value || 'yes' === $value) {
-            return true;
-        }
-
-        return 443 === $this->server->getPort();
+        return 'https' === $this->server->getScheme();
     }
 
     /**

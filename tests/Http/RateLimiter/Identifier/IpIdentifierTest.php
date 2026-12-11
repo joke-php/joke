@@ -30,8 +30,8 @@ final class IpIdentifierTest extends TestCase
         self::assertSame('ip:192.168.1.1', $id);
     }
 
-    #[TestDox('Получает IP из X-Forwarded-For')]
-    public function testIpFromForwarded(): void
+    #[TestDox('Получает IP из X-Forwarded-For при доверном')]
+    public function testIpFromForwardedTrusted(): void
     {
         $identifier = new IpIdentifier();
         $request = new HttpRequest(
@@ -40,15 +40,33 @@ final class IpIdentifierTest extends TestCase
                 'HTTP_X_REAL_IP' => '192.168.1.1',
                 'HTTP_X_FORWARDED_FOR' => '203.0.113.42, 203.0.113.41',
             ],
+            trustedProxies: ['127.0.0.1'],
         );
 
         $id = $identifier->identify($request);
 
         self::assertSame('ip:203.0.113.42', $id);
     }
+    #[TestDox('Получает IP из X-Forwarded-For при не довернном')]
+    public function testIpFromForwardedNotTrusted(): void
+    {
+        $identifier = new IpIdentifier();
+        $request = new HttpRequest(
+            server: [
+                'REMOTE_ADDR' => '127.0.0.1',
+                'HTTP_X_REAL_IP' => '192.168.1.1',
+                'HTTP_X_FORWARDED_FOR' => '203.0.113.42, 203.0.113.41',
+            ],
+            trustedProxies: ['127.0.0.2'],
+        );
 
-    #[TestDox('Получает IP из X-Real-IP')]
-    public function testIpFromRealIp(): void
+        $id = $identifier->identify($request);
+
+        self::assertSame('ip:127.0.0.1', $id);
+    }
+
+    #[TestDox('Получает IP из X-Real-IP при доверенном')]
+    public function testIpFromRealIpTrusted(): void
     {
         $identifier = new IpIdentifier();
         $request = new HttpRequest(
@@ -56,11 +74,28 @@ final class IpIdentifierTest extends TestCase
                 'REMOTE_ADDR' => '127.0.0.1',
                 'HTTP_X_REAL_IP' => '192.168.1.1',
             ],
+            trustedProxies: ['127.0.0.1'],
         );
 
         $id = $identifier->identify($request);
 
         self::assertSame('ip:192.168.1.1', $id);
+    }
+    #[TestDox('Не берет IP из X-Real-IP при не доверенном')]
+    public function testIpFromRealIpNotTrusted(): void
+    {
+        $identifier = new IpIdentifier();
+        $request = new HttpRequest(
+            server: [
+                'REMOTE_ADDR' => '127.0.0.1',
+                'HTTP_X_REAL_IP' => '192.168.1.1',
+            ],
+            trustedProxies: ['127.0.0.2'],
+        );
+
+        $id = $identifier->identify($request);
+
+        self::assertSame('ip:127.0.0.1', $id);
     }
 
     #[TestDox('Возвращает null если нет данных об IP')]
