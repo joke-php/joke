@@ -26,3 +26,4 @@ CHANGELOG.md export-ignore
 TODO.md export-ignore
 video-idea.md export-ignore
 .env.* export-ignore
+context7.json export-ignore
