@@ -96,8 +96,6 @@ class NativeTransport implements TransportInterface
         $email->headers
             ->set('MIME-Version', '1.0')
             ->set('From', $this->renderAddress($email->from))
-            ->set('To', $this->renderAddressesToValue($email->to))
-            ->set('Subject', $email->subject)
             ->set('Content-Transfer-Encoding', 'base64');
 
         try {

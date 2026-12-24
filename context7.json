@@ -1,0 +1,8 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Joke PHP Framework",
+  "description": "Joke (voral/joke) is a modular PHP microframework with manual routing, dependency injection, middleware, authentication, caching and rate limiting.",
+  "folders": [
+    "docs"
+  ]
+}
