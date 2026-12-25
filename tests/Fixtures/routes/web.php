@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
+use Vasoft\Joke\Auth\AuthMiddleware;
 use Vasoft\Joke\Auth\AuthService;
 use Vasoft\Joke\Auth\Rights\RightsChecker;
+use Vasoft\Joke\Cache\CacheManager;
+use Vasoft\Joke\Contract\Http\RateLimiter\StorageInterface;
 use Vasoft\Joke\Demo\Auth\ApiAuthController;
 use Vasoft\Joke\Demo\Auth\Personal;
+use Vasoft\Joke\Http\HttpRequest;
 use Vasoft\Joke\Http\RateLimiter\Identifier\IpWithUserAgentIdentifier;
 use Vasoft\Joke\Http\RateLimiter\RateLimiterConfig;
-use Vasoft\Joke\Http\Response\ResponseStatus;
-use Vasoft\Joke\Tests\Fixtures\Controllers\InvokeController;
-use Vasoft\Joke\Routing\Router;
-use Vasoft\Joke\Tests\Fixtures\Controllers\SingleController;
-use Vasoft\Joke\Http\HttpRequest;
-use Vasoft\Joke\Http\Response\ResponseBuilder;
-use Vasoft\Joke\Auth\AuthMiddleware;
-use Vasoft\Joke\Cache\CacheManager;
 use Vasoft\Joke\Http\RateLimiter\RateLimiterMiddleware;
-use Vasoft\Joke\Support\FileSystem;
+use Vasoft\Joke\Http\Response\ResponseBuilder;
+use Vasoft\Joke\Http\Response\ResponseStatus;
 use Vasoft\Joke\Middleware\StdMiddleware;
-use Vasoft\Joke\Contract\Http\RateLimiter\StorageInterface;
+use Vasoft\Joke\Routing\Router;
+use Vasoft\Joke\Support\FileSystem;
+use Vasoft\Joke\Tests\Fixtures\Controllers\InvokeController;
+use Vasoft\Joke\Tests\Fixtures\Controllers\SingleController;
 
 /**
  * @var Router $router

@@ -25,7 +25,7 @@ final class NativeTransportTest extends TestCase
 {
     use PHPMock;
 
-    #[TestDox('Добавляет необходимые заголовки, в параметр to - только email, plain, тело base64')]
+    #[TestDox('Добавляет необходимые заголовки')]
     public function testSendPlain(): void
     {
         $from = new Address('user1@example.com', 'Company "Root"');
@@ -35,13 +35,11 @@ final class NativeTransportTest extends TestCase
         $expectedSubject = $subject = 'Subject';
         $headers = new HeadersCollection(['C-Custom1' => 'Value 1']);
 
-        $expectedTo = 'user3@example.com';
+        $expectedTo = 'Sys Admin <user3@example.com>';
         $expectedHeaders = "c-custom1: Value 1\r\n"
             . "content-type: text/plain; charset=UTF-8\r\n"
             . "mime-version: 1.0\r\n"
             . "from: \"Company \\\"Root\\\"\" <user1@example.com>\r\n"
-            . "to: Sys Admin <user3@example.com>\r\n"
-            . "subject: Subject\r\n"
             . 'content-transfer-encoding: base64';
 
         $mail = self::getFunctionMock('Vasoft\Joke\Mail', 'mail');
@@ -62,12 +60,10 @@ final class NativeTransportTest extends TestCase
         $expectedBody = "aHRtbA==\r\n";
         $expectedSubject = '=?UTF-8?B?0JfQsNC60L7QtNC40YDQvtCy0LDQvdCw?=';
         $subject = 'Закодирована';
-        $expectedTo = 'user3@example.com';
+        $expectedTo = 'Sys Admin <user3@example.com>';
         $expectedHeaders = "content-type: text/html; charset=UTF-8\r\n"
             . "mime-version: 1.0\r\n"
             . "from: Root <user1@example.com>\r\n"
-            . "to: Sys Admin <user3@example.com>\r\n"
-            . 'subject: ' . $expectedSubject . "\r\n"
             . 'content-transfer-encoding: base64';
 
         $mail = self::getFunctionMock('Vasoft\Joke\Mail', 'mail');
@@ -87,12 +83,10 @@ final class NativeTransportTest extends TestCase
         $body = 'plain';
         $expectedBody = "cGxhaW4=\r\n";
         $subject = $expectedSubject = 'Subject';
-        $expectedTo = 'user3@example.com';
+        $expectedTo = 'Sys Admin <user3@example.com>';
         $expectedHeaders = "content-type: text/plain; charset=UTF-8\r\n"
             . "mime-version: 1.0\r\n"
             . "from: =?UTF-8?B?0JTQuNGA0LXQutGC0L7RgA==?= <user1@example.com>\r\n"
-            . "to: Sys Admin <user3@example.com>\r\n"
-            . 'subject: ' . $subject . "\r\n"
             . 'content-transfer-encoding: base64';
 
         $mail = self::getFunctionMock('Vasoft\Joke\Mail', 'mail');
@@ -121,14 +115,12 @@ final class NativeTransportTest extends TestCase
         $body = 'plain';
         $expectedBody = "cGxhaW4=\r\n";
         $subject = $expectedSubject = 'Subject';
-        $expectedTo = 'user3@example.com, user4@example.com, user5@example.com';
+        $expectedTo = 'Sys Admin <user3@example.com>, =?UTF-8?B?0KHRgtC+0YDQvtC2?= <user4@example.com>, user5@example.com';
         $expectedHeaders = "c-custom1: Value 1\r\n"
             . "c-custom2: =?UTF-8?B?0Y/QsdC70L7QutC+?=\r\n"
             . "content-type: text/plain; charset=UTF-8\r\n"
             . "mime-version: 1.0\r\n"
             . "from: =?UTF-8?B?0JTQuNGA0LXQutGC0L7RgA==?= <user1@example.com>\r\n"
-            . "to: Sys Admin <user3@example.com>, =?UTF-8?B?0KHRgtC+0YDQvtC2?= <user4@example.com>, user5@example.com\r\n"
-            . 'subject: ' . $subject . "\r\n"
             . 'content-transfer-encoding: base64';
 
         $mail = self::getFunctionMock('Vasoft\Joke\Mail', 'mail');
@@ -172,8 +164,6 @@ final class NativeTransportTest extends TestCase
         $expectedHeaders = "content-type: text/plain; charset=UTF-8\r\n"
             . "mime-version: 1.0\r\n"
             . "from: user1@example.com\r\n"
-            . "to: user3@example.com\r\n"
-            . 'subject: ' . $subject . "\r\n"
             . 'content-transfer-encoding: base64';
 
         $mail = self::getFunctionMock('Vasoft\Joke\Mail', 'mail');

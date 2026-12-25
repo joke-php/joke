@@ -59,24 +59,6 @@ class NativeTransport implements TransportInterface
     }
 
     /**
-     * Извлекает только email-адреса из списка объектов Address.
-     *
-     * Используется для передачи в первый аргумент функции mail(),
-     * который требует чистый список получателей без имен.
-     *
-     * @param list<Address> $values Список объектов адресов
-     *
-     * @return string Строка, содержащая только email-адреса, разделенные запятыми
-     */
-    protected function renderAddressesToEmailsString(array $values): string
-    {
-        return implode(
-            ', ',
-            array_map(static fn(Address $a) => $a->email, $values),
-        );
-    }
-
-    /**
      * Отправляет электронное письмо.
      *
      * Процесс отправки включает:
@@ -114,9 +96,8 @@ class NativeTransport implements TransportInterface
 
 
         $encodedSubject = MimeConverter::encode($email->subject);
-        $toEmailsOnly = $this->renderAddressesToEmailsString($email->to);
-
-        $result = mail($toEmailsOnly, $encodedSubject, $body, implode("\r\n", $lines));
+        $to = $this->renderAddressesToValue($email->to);
+        $result = mail($to, $encodedSubject, $body, implode("\r\n", $lines));
 
         if (false === $result) {
             throw new MailException('Failed to send email via native mail().');
