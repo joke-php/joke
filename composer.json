@@ -3,7 +3,7 @@
     "description": "A minimal PHP microframework with manual routing and dependency injection container.",
     "type": "library",
     "license": "MIT",
-    "version": "2.2.1",
+    "version": "2.2.2",
     "autoload": {
         "psr-4": {
             "Vasoft\\Joke\\": "src/"
